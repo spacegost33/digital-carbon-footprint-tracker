@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+{% block heading %}Devices & agents{% endblock %}
+{% block content %}
+<div class="welcome-row">
+    <div>
+        <div class="eyebrow">ENDPOINT TELEMETRY</div>
+        <h2>Connect your machines.</h2>
+        <p class="muted">Enroll a Windows, Linux or macOS monitoring agent to send device telemetry to this account.</p>
+    </div>
+    <button class="btn primary" type="button" onclick="enrollDevice()">
+        ＋ Enroll device
+    </button>
+</div>
+<div class="panel">
+    <div class="panel-head">
+        <h3>Registered devices</h3>
+        <span class="pill">{{ devices|length }} TOTAL</span>
+    </div>
+    {% if devices %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>DEVICE</th>
+                    <th>PLATFORM</th>
+                    <th>LAST SEEN</th>
+                    <th>STATUS</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in devices %}
+                <tr>
+                    <td>{{ d.name }}</td>
+                    <td>{{ d.platform|title }}</td>
+                    <td>{{ d.last_seen.strftime('%d %b %H:%M') if d.last_seen else 'Never' }}</td>
+                    <td><span class="pill">{{ 'Active' if d.active else 'Revoked' }}</span></td>
+                    <td>
+                        {% if d.active %}
+                        <form method="post" action="{{ url_for('web.revoke_device',device_id=d.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="text-btn">Revoke</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty">No devices enrolled. Enroll your first device to start collecting telemetry.</div>
+    {% endif %}
+</div>
+<div class="panel">
+    <span class="eyebrow">AGENT SETUP</span>
+    <h3>How device monitoring works</h3>
+    <a
+    class="btn primary"
+    href="{{ url_for('web.download_agent') }}">
+    ↓ Download CarbonTrack Agent
+    </a>
+
+    <p class="small muted">Python monitoring agent for Windows, Linux and macOS. Requires Python and the included dependencies.</p>
+    
+    <ol class="steps">
+        <li>Enroll a device and copy its one-time token.</li>
+        <li>Install the agent and configure the API URL and token.</li>
+        <li>The agent periodically sends CPU, memory and runtime observations.</li>
+        <li>The agent estimates electricity consumption using a configured device power profile. Carbon emissions are calculated automatically and displayed in your Overview.</li>
+        <li>Keep the monitoring agent running on your device to continue collecting observations,even when the web app is closed.</li>
+    </ol>
+    <p class="small muted">Never share device tokens. Revoke a device immediately if its token is exposed.</p>
+</div>
+{% set enroll_url = url_for('api.enroll', _external=True) %}
+<div class="two-col">
+
+    <article class="panel glass-3d">
+
+        <span class="eyebrow">
+            UNIVERSAL DEVICE ESTIMATION
+        </span>
+
+        <h3>Estimate device footprint</h3>
+
+        <p class="muted">
+            Calculate emissions from electronic
+            devices without installing an agent.
+        </p>
+
+        <form
+            method="post"
+            action="{{ url_for('web.estimate_device') }}"
+            class="stack">
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <label>
+                Device category
+
+                <select name="device_type" required>
+
+                    {% for key, name in device_profiles.items() %}
+
+                    <option value="{{ key }}">
+                        {{ name }}
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+            </label>
+
+            <label>
+                Device name (optional)
+
+                <input
+                    name="device_name"
+                    maxlength="100"
+                    placeholder="e.g. My Wi-Fi router"
+                >
+            </label>
+
+            <label>
+                Average power consumption (Watts)
+
+                <input
+                    name="watts"
+                    type="number"
+                    min="0.001"
+                    max="10000"
+                    step="any"
+                    required
+                >
+            </label>
+
+            <label>
+                Daily usage duration (Hours)
+
+                <input
+                    name="hours"
+                    type="number"
+                    min="0.001"
+                    max="24"
+                    step="any"
+                    required
+                >
+            </label>
+
+            <label>
+                Number of devices
+
+                <input
+                    name="quantity"
+                    type="number"
+                    min="1"
+                    max="1000"
+                    value="1"
+                    required
+                >
+            </label>
+
+            <button class="btn primary">
+                Calculate & Save →
+            </button>
+
+        </form>
+
+    </article>
+
+    <article class="panel">
+
+        <span class="eyebrow">
+            CALCULATION METHOD
+        </span>
+
+        <h3>Device carbon estimation</h3>
+
+        <p>
+            Energy (kWh) =
+            Watts × Hours × Quantity / 1000
+        </p>
+
+        <p>
+            Carbon emissions =
+            Energy × Regional emission factor
+        </p>
+
+        <div class="factor">
+            {{ emission_factor }}
+            <small>kg CO₂e / kWh</small>
+        </div>
+
+        <p class="small muted">
+            All values are estimates.
+            Enter average operating power,
+            not maximum rated power.
+        </p>
+
+        <p class="small muted">
+            For battery-powered devices,
+            use average charging power
+            and charging duration.
+        </p>
+
+        <p class="small muted">
+            Do not manually record energy
+            already tracked by an active
+            monitoring agent.
+        </p>
+
+    </article>
+
+</div>
+<script>
+    window.CARBONTRACK_ENROLL_URL = "{{ enroll_url|e }}";
+</script>
+{% endblock %}
